@@ -1,0 +1,48 @@
+name: Build Friday APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create a fresh Flutter project
+        run: flutter create --org com.friday --project-name friday app
+
+      - name: Copy Friday code into it
+        run: cp lib/main.dart app/lib/main.dart
+
+      - name: Add packages
+        working-directory: app
+        run: flutter pub add speech_to_text flutter_tts url_launcher http
+
+      - name: Add Android permissions
+        run: |
+          sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.BLUETOOTH"/>\n    <queries>\n        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>\n        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="tel"/></intent>\n        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="geo"/></intent>\n        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="whatsapp"/></intent>\n        <intent><action android:name="android.speech.RecognitionService"/></intent>\n    </queries>\n    <application|' app/android/app/src/main/AndroidManifest.xml
+
+      - name: Build APK
+        working-directory: app
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
